@@ -63,8 +63,8 @@ type CurtainCalculatorPayload={
 }
 type CurtainVisitQuote={id:string;reference_code:string;status:'draft'|'finalized';client_name:string|null;client_phone:string|null;project_reference:string|null;neighborhood:string|null;updated_at:string;result_payload:CurtainCalculatorPayload}
 
-const CURTAIN_CALCULATOR_ORIGIN='https://sistema-calculo-cortinas.michellemahs.chatgpt.site'
-const CURTAIN_CALCULATOR_URL=`${CURTAIN_CALCULATOR_ORIGIN}/?crm=1`
+const CURTAIN_CALCULATOR_ORIGIN=window.location.origin
+const CURTAIN_CALCULATOR_URL=`${CURTAIN_CALCULATOR_ORIGIN}${import.meta.env.BASE_URL}calculadora-cortinas/?crm=1&v=20261128-1`
 
 const blankEditable:Editable = { client_id:null, client_address:'', client_address_edited:false, valid_until:null, payment_terms:'', delivery_terms:'', notes:'', internal_notes:'', discount:0 }
 const newBlankItem=():ItemForm=>({family_id:'',environment:'',description:'',quantity:1,presentation:'principal',manufacturer_cost:0,additional_cost:0,margin_percent:50,sale_total:0,confection_subitem:'',initial_configuration:{}})
@@ -336,7 +336,7 @@ function BudgetEditor({access,budget,setBudget,form,setForm,clients,saveState,cl
     calculator.focus()
   }
   const [curtainVisitsOpen,setCurtainVisitsOpen]=useState(false),[curtainVisits,setCurtainVisits]=useState<CurtainVisitQuote[]>([]),[curtainVisitSearch,setCurtainVisitSearch]=useState(''),[curtainVisitBusy,setCurtainVisitBusy]=useState(false)
-  const mobileCurtainUrl=`${window.location.origin}${import.meta.env.BASE_URL}calculadora-cortinas/?visit=1`
+  const mobileCurtainUrl=`${CURTAIN_CALCULATOR_ORIGIN}${import.meta.env.BASE_URL}calculadora-cortinas/?visit=1&v=20261128-1`
   const loadCurtainVisits=async()=>{
     if(!supabase)return
     setCurtainVisitBusy(true)
