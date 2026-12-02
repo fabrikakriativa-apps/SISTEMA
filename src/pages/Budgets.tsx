@@ -1,3 +1,4 @@
+import {budgetApprovalError} from '../lib/budgetApprovalError'
 import { matchesSearch } from '../lib/searchOptions'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { GripVertical, ChevronUp, ChevronDown, ArrowLeft, CalendarPlus, Copy, FileText, GitBranch, ImagePlus, Plus, Search, Trash2, X } from 'lucide-react'
@@ -633,7 +634,7 @@ function BudgetEditor({access,budget,setBudget,form,setForm,clients,saveState,cl
     if(!supabase||workflowBusy)return
     setWorkflowBusy(true)
     const {data,error}=await supabase.rpc('approve_budget_and_create_order',{org_id:access.organizationId,target_budget_id:budget.id})
-    if(error)show('Não foi possível aprovar e gerar o pedido.','error')
+    if(error)show(budgetApprovalError(error),'error')
     else {setBudget({...budget,status:'approved'});setConfirmApproval(false);show(`Orçamento aprovado. Pedido ${(data as {display_number?:string})?.display_number??''} criado com sucesso.`,'success')}
     setWorkflowBusy(false)
   }
@@ -1011,4 +1012,3 @@ function BudgetEditor({access,budget,setBudget,form,setForm,clients,saveState,cl
 </div>}
   </Page>
 }
-
