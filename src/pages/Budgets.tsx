@@ -1,3 +1,4 @@
+import {InternalSupplyReferences,type InternalSupplyCost} from '../components/InternalSupplyReferences'
 import {budgetApprovalError} from '../lib/budgetApprovalError'
 import { matchesSearch } from '../lib/searchOptions'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
@@ -51,7 +52,7 @@ type DocumentType='pre_budget'|'budget'
 type Client = { crm_lifecycle?:'legacy'|'lead'|'customer'; id:string; name:string; document:string|null; phone:string|null; address:string|null; city:string|null; client_type:string; master_client_id:string|null; master:{name:string;address:string|null;city:string|null}[] }
 type Editable = Pick<Budget,'client_id'|'client_address'|'client_address_edited'|'valid_until'|'payment_terms'|'delivery_terms'|'notes'|'internal_notes'|'discount'>
 type Family={id:string;name:string;code:string;form_key:string}
-type BudgetItem={id:string;family_id:string|null;position:number;presentation:string;environment:string|null;description:string;quantity:number;configuration:Record<string,unknown>;cost_total:number;margin_percent:number|null;sale_total:number;affects_total:boolean;family:{name:string}|null}
+type BudgetItem={id:string;family_id:string|null;position:number;presentation:string;environment:string|null;description:string;quantity:number;configuration:Record<string,unknown>;cost_total:number;margin_percent:number|null;sale_total:number;affects_total:boolean;family:{name:string}|null;cost_lines?:InternalSupplyCost[]}
 type ItemForm={id?:string;family_id:string;environment:string;description:string;quantity:number;presentation:'principal'|'option';manufacturer_cost:number;additional_cost:number;margin_percent:number;sale_total:number;confection_subitem:string;initial_configuration:Record<string,unknown>}
 type PdfRow={selected:boolean;environment:string;presentation:'principal'|'option';margin_percent:number;sale_total:number}
 type Attachment={id:string;original_name:string;storage_path:string;created_at:string}
@@ -394,7 +395,7 @@ function BudgetEditor({access,budget,setBudget,form,setForm,clients,saveState,cl
     setItemsLoading(true)
     const [familyResult,itemResult,supplyResult,providerResult,attachmentResult,optionResult]=await Promise.all([
       supabase.from('item_families').select('id,name,code,form_key').eq('organization_id',budgetOrganizationId).eq('active',true).order('name'),
-      supabase.from('budget_items').select('id,family_id,position,presentation,environment,description,quantity,configuration,cost_total,margin_percent,sale_total,affects_total,family:item_families!budget_items_family_id_fkey(name)').eq('organization_id',budgetOrganizationId).eq('budget_id',budget.id).order('position'),
+      supabase.from('budget_items').select('id,family_id,position,presentation,environment,description,quantity,configuration,cost_total,margin_percent,sale_total,affects_total,family:item_families!budget_items_family_id_fkey(name),cost_lines:item_cost_lines!item_cost_lines_budget_item_id_fkey(description,supply:supplies!item_cost_lines_supply_id_fkey(reference,import_details))').eq('organization_id',budgetOrganizationId).eq('budget_id',budget.id).order('position'),
       loadAllPages<SupplyOption>((from,to)=>supabase!.from('supplies').select('id,code,name,category,usage_unit,current_cost,brand,reference,import_details').eq('organization_id',budgetOrganizationId).eq('active',true).order('name').order('id').range(from,to)),
       supabase.from('suppliers').select('id,name,phone,supplier_types').eq('organization_id',budgetOrganizationId).eq('active',true).order('name'),
       supabase.from('attachments').select('id,original_name,storage_path,created_at').eq('organization_id',budgetOrganizationId).is('deleted_at',null).eq('entity_type','budget').eq('entity_id',budget.id).order('created_at',{ascending:false}),
@@ -880,7 +881,7 @@ function BudgetEditor({access,budget,setBudget,form,setForm,clients,saveState,cl
 <strong>{item.family?.name??'Item'}</strong>
 <small>{item.environment||'Ambiente a definir'}</small>
 </td>
-<td>{item.description}</td>
+<td>{item.description}<InternalSupplyReferences lines={item.cost_lines}/></td>
 <td>{Number(item.quantity).toLocaleString('pt-BR')}</td>
 <td>{money.format(Number(item.cost_total))}</td>
 <td>
