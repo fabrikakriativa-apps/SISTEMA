@@ -703,7 +703,7 @@ function BudgetEditor({access,budget,setBudget,form,setForm,clients,saveState,cl
     setPhotoUploading(false)
     return failed
   }
-  return <Page title={isPreBudget?'Construção do pré-orçamento':'Construção do orçamento'} description={isPreBudget?'Registre a estimativa e as referências. Valor, medidas e materiais serão confirmados depois.':'Monte os dados comerciais e os itens que o cliente receberá.'} action={<div className="page-actions">
+  return <Page className="budget-editor-page" title={isPreBudget?'Construção do pré-orçamento':'Construção do orçamento'} description={isPreBudget?'Registre a estimativa e as referências. Valor, medidas e materiais serão confirmados depois.':'Monte os dados comerciais e os itens que o cliente receberá.'} action={<div className="page-actions">
 {linkedOrders.map(order=><a key={order.id} className="button secondary" href={routeHash('pedidos',order.id)} target="_blank" rel="noopener noreferrer" title="Abrir pedido em nova aba">Abrir {order.display_number}{order.status==='cancelled'?' (cancelado)':''} ↗</a>)}
 {['admin','comercial'].includes(access.role)&&<button className="button secondary" disabled={workflowBusy||saveState!=='saved'} onClick={()=>setConfirmDuplicate(true)}><Copy/>Duplicar orçamento</button>}
 <button className="button secondary" onClick={()=>setPreviewOpen(true)}>Prévia do cliente</button>
