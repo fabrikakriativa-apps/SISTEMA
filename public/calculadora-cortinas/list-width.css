@@ -1,0 +1,1 @@
+.fabric-search-menu button>b{display:grid;justify-items:end;gap:3px}.fabric-search-menu button>b span:first-child{color:var(--muted);font-size:11px;font-weight:700}.fabric-search-menu button>b span:last-child{color:#355c72;font-size:13px}@media(max-width:720px){.fabric-search-menu button>b{justify-items:start}}
