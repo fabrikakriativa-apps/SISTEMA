@@ -5,4 +5,5 @@ import { App } from './App'
 import {AppErrorBoundary} from './components/AppErrorBoundary'
 import './styles.css'
 import './brand.css'
+import './design-system.css'
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><AppErrorBoundary><BrowserRouter><App/></BrowserRouter></AppErrorBoundary></React.StrictMode>)

@@ -1,3 +1,4 @@
+@layer crm-legacy {
 .upholstery-calculator .upholstery-piece{
   grid-template-columns:repeat(12,minmax(0,1fr));
   align-items:start;
@@ -9,8 +10,8 @@
 .upholstery-calculator .upholstery-piece>.field:first-of-type{grid-column:span 6}
 .upholstery-calculator .upholstery-piece>.upholstery-fabric-reference,
 .upholstery-calculator .upholstery-piece>.upholstery-manual-rate{grid-column:span 3}
-.upholstery-manual-rate small,.upholstery-manual-foam small,.upholstery-pricing-note{font-size:11px;color:var(--muted);line-height:1.4;white-space:normal}
-.upholstery-manual-foam .text-button{font-size:11px;text-align:left;justify-self:start;white-space:normal}
+.upholstery-manual-rate small,.upholstery-manual-foam small,.upholstery-pricing-note{font-size:var(--crm-font-caption);color:var(--muted);line-height:1.4;white-space:normal}
+.upholstery-manual-foam .text-button{font-size:var(--crm-font-caption);text-align:left;justify-self:start;white-space:normal}
 .upholstery-calculator .upholstery-piece input,
 .upholstery-calculator .upholstery-piece select{width:100%;min-width:0}
 
@@ -26,7 +27,7 @@
   display:block;
   margin-top:4px;
   color:var(--muted);
-  font-size:10px;
+  font-size:var(--crm-font-caption);
   line-height:1.3;
 }
 
@@ -44,4 +45,5 @@
   .upholstery-calculator .upholstery-piece{grid-template-columns:1fr}
   .upholstery-calculator .upholstery-summary{grid-template-columns:1fr}
 }
-.upholstery-module-fields{grid-column:1/-1;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#faf8f3}.upholstery-module-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.upholstery-module-heading strong{font-size:13px}.upholstery-module-heading label,.upholstery-module-back{display:flex;align-items:center;gap:7px;font-size:12px}.upholstery-module-heading input,.upholstery-module-back input{width:15px!important;height:15px;accent-color:var(--gold-dark)}.upholstery-module-grid{display:grid;grid-template-columns:160px 150px minmax(0,1fr);gap:16px;align-items:center}.upholstery-module-result{display:grid;gap:5px}.upholstery-module-result span,.upholstery-module-result small,.upholstery-module-rule{font-size:11px;line-height:1.5;color:var(--muted)}.upholstery-module-result strong{font-size:16px}.upholstery-module-rule{display:block;margin-top:12px}.upholstery-module-result [role=alert]{color:#9a6300}@media(max-width:800px){.upholstery-module-grid{grid-template-columns:1fr 1fr}.upholstery-module-result{grid-column:1/-1}}
+.upholstery-module-fields{grid-column:1/-1;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#faf8f3}.upholstery-module-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.upholstery-module-heading strong{font-size:var(--crm-font-body)}.upholstery-module-heading label,.upholstery-module-back{display:flex;align-items:center;gap:7px;font-size:var(--crm-font-caption)}.upholstery-module-heading input,.upholstery-module-back input{width:15px!important;height:15px;accent-color:var(--gold-dark)}.upholstery-module-grid{display:grid;grid-template-columns:160px 150px minmax(0,1fr);gap:16px;align-items:center}.upholstery-module-result{display:grid;gap:5px}.upholstery-module-result span,.upholstery-module-result small,.upholstery-module-rule{font-size:var(--crm-font-caption);line-height:1.5;color:var(--muted)}.upholstery-module-result strong{font-size:var(--crm-font-group)}.upholstery-module-rule{display:block;margin-top:12px}.upholstery-module-result [role=alert]{color:#9a6300}@media(max-width:800px){.upholstery-module-grid{grid-template-columns:1fr 1fr}.upholstery-module-result{grid-column:1/-1}}
+}

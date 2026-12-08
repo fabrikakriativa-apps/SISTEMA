@@ -98,7 +98,7 @@ export function Supplies(){
 <option value="active">Ativo</option>
 <option value="inactive">Inativo</option>
 </select>
-</td><td><button type="button" className="button secondary" style={{padding:"5px 8px",fontSize:11}} aria-label={`Duplicar ${x.name}`} onClick={e=>{e.stopPropagation();edit(x,true)}}><Copy size={14}/>Duplicar</button></td>
+</td><td><button type="button" className="button secondary compact-button" aria-label={`Duplicar ${x.name}`} onClick={e=>{e.stopPropagation();edit(x,true)}}><Copy size={14}/>Duplicar</button></td>
 </tr>)}</tbody>
 </table>{!filtered.length&&<div className="empty-state compact">
 <Boxes/>

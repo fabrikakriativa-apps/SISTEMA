@@ -1,7 +1,9 @@
+@layer crm-legacy {
 .calendar-actions{display:flex;align-items:center;gap:7px}
-.calendar-actions .button{padding:8px 10px;font-size:12px}
+.calendar-actions .button{padding:8px 10px;font-size:var(--crm-font-caption)}
 .calendar-delete-dialog{width:min(520px,100%)}
 
 @media (max-width:700px){
   .calendar-actions{flex-direction:column;align-items:stretch}
+}
 }
