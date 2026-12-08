@@ -1,5 +1,7 @@
-import { matchesSearch } from '../lib/searchOptions'
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import {PayablesAgenda} from './PayablesAgenda'
+import {saoPauloDate} from '../lib/payableAgenda'
+import {loadAllPages} from '../lib/loadAllPages'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Plus, Search, Trash2, X } from 'lucide-react'
 import { DecimalInput } from './DecimalInput'
 import { BankSelect } from './BankSelect'
@@ -11,10 +13,6 @@ import { adjustPayableAmount, payableItemLabel } from '../lib/payableEditor'
 import { useToast } from './ToastProvider'
 import { money } from '../lib/format'
 import { supabase } from '../lib/supabase'
-import { DateRangeFilter, inDateRange, type DateRange } from './DateRangeFilter'
-import { SortableHeader, compareValues, type SortState } from './SortableHeader'
-import { FinancialFilterTotals } from './FinancialFilterTotals'
-import { financialSummary, matchesFinancialCard, type FinancialCardFilter } from '../lib/financialSummary'
 
 type Supplier = { id: string; name: string }
 type Installment = { id?: string; due_date: string; amount: number; locked?: boolean }
@@ -31,21 +29,10 @@ type Payable = {
   budget_item: { description: string; environment: string | null } | null
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = saoPauloDate
 const formatDate = (value: string | null) => value ? new Date(`${value}T12:00:00`).toLocaleDateString('pt-BR') : 'Sem vencimento'
 const rounded = (value: number) => Math.round((Number(value) || 0) * 100) / 100
 const statusLabel: Record<string, string> = { open: 'Em aberto', partial: 'Parcialmente pago', settled: 'Pago', overdue: 'Em atraso', cancelled: 'Cancelado', reversed: 'Estornado' }
-const dateKey = (value: Date) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
-const matchesPeriod = (dueDate: string | null, period: string | null) => {
-  if (!period || period === 'all') return true
-  if (!dueDate) return false
-  const now = new Date(), current = dateKey(now)
-  if (period === 'overdue') return dueDate < current
-  if (period === 'today') return dueDate === current
-  if (period === 'week') { const end = new Date(now); end.setDate(end.getDate() + 6); return dueDate >= current && dueDate <= dateKey(end) }
-  if (period === 'month') { const start = dateKey(new Date(now.getFullYear(), now.getMonth(), 1)), end = dateKey(new Date(now.getFullYear(), now.getMonth() + 1, 0)); return dueDate >= start && dueDate <= end }
-  return true
-}
 const itemLabel = payableItemLabel
 const createInstallments = (total: number, count: number, firstDue: string): Installment[] => {
   const safeCount = Math.max(1, Math.trunc(count) || 1)
@@ -72,10 +59,8 @@ export function PayablesPanel({ organizationId, period }: { organizationId: stri
   const [items, setItems] = useState<Payable[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [orders, setOrders] = useState<Order[]>([])
-  const [search, setSearch] = useState('')
-  const [cardFilter, setCardFilter] = useState<FinancialCardFilter>('all')
-  const [dateRange, setDateRange] = useState<DateRange>({ from: '', to: '' })
-  const [sort, setSort] = useState<SortState<'installment' | 'order' | 'due' | 'paid' | 'amount' | 'status'>>({ key: 'due', direction: 'asc' })
+  const [loading,setLoading]=useState(true)
+  const [loadError,setLoadError]=useState('')
   const [open, setOpen] = useState(false)
   const [supplierEditorOpen, setSupplierEditorOpen] = useState(false)
   const [selected, setSelected] = useState<Payable | null>(null)
@@ -95,37 +80,28 @@ export function PayablesPanel({ organizationId, period }: { organizationId: stri
   const [paymentReason,setPaymentReason]=useState('')
 
   const load = useCallback(async () => {
-    if (!supabase) return
+    if (!supabase){setLoadError('Conexão indisponível. Não foi possível consultar as contas.');setLoading(false);return}
+    setLoading(true);setLoadError('')
+    try {
     const [payablesResult, suppliersResult, ordersResult, allocationsResult] = await Promise.all([
-      supabase.from('payables').select('id,group_id,installment,installment_count,description,due_date,paid_at,amount,paid_amount,status,payment_method,purchase_id,order_id,budget_item_id,supplier:suppliers!payables_supplier_id_fkey(id,name),purchase:purchases!payables_purchase_id_fkey(display_number,supplier:suppliers!purchases_supplier_id_fkey(name)),order:orders!payables_order_id_fkey(display_number,client:clients!orders_client_id_fkey(name)),budget_item:budget_items!payables_budget_item_id_fkey(description,environment)').eq('organization_id', organizationId).order('due_date'),
-      supabase.from('suppliers').select('id,name').eq('organization_id', organizationId).eq('active', true).order('name'),
-      supabase.from('orders').select('id,display_number,client:clients!orders_client_id_fkey(name),order_items:order_items!order_items_order_id_fkey(id,budget_item_id,snapshot)').eq('organization_id', organizationId).neq('status', 'cancelled').order('number', { ascending: false }),
-      supabase.from('payable_allocations').select('group_id,order_id,budget_item_id,amount').eq('organization_id', organizationId),
+      loadAllPages<Payable>(async(from,to)=>{const result=await supabase!.from('payables').select('id,group_id,installment,installment_count,description,due_date,paid_at,amount,paid_amount,status,payment_method,purchase_id,order_id,budget_item_id,supplier:suppliers!payables_supplier_id_fkey(id,name),purchase:purchases!payables_purchase_id_fkey(display_number,supplier:suppliers!purchases_supplier_id_fkey(name)),order:orders!payables_order_id_fkey(display_number,client:clients!orders_client_id_fkey(name)),budget_item:budget_items!payables_budget_item_id_fkey(description,environment)').eq('organization_id', organizationId).order('due_date').order('id').range(from,to).abortSignal(AbortSignal.timeout(15000));return {data:result.data as unknown as (Payable)[]|null,error:result.error}}),
+      loadAllPages<Supplier>(async(from,to)=>{const result=await supabase!.from('suppliers').select('id,name').eq('organization_id', organizationId).eq('active', true).order('name').order('id').range(from,to).abortSignal(AbortSignal.timeout(15000));return {data:result.data as unknown as (Supplier)[]|null,error:result.error}}),
+      loadAllPages<Order>(async(from,to)=>{const result=await supabase!.from('orders').select('id,display_number,client:clients!orders_client_id_fkey(name),order_items:order_items!order_items_order_id_fkey(id,budget_item_id,snapshot)').eq('organization_id', organizationId).neq('status', 'cancelled').order('number', { ascending: false }).order('id').range(from,to).abortSignal(AbortSignal.timeout(15000));return {data:result.data as unknown as (Order)[]|null,error:result.error}}),
+      loadAllPages<PayableAllocation & {group_id:string}>(async(from,to)=>{const result=await supabase!.from('payable_allocations').select('group_id,order_id,budget_item_id,amount').eq('organization_id', organizationId).order('group_id').order('order_id').order('budget_item_id').range(from,to).abortSignal(AbortSignal.timeout(15000));return {data:result.data as unknown as (PayableAllocation & {group_id:string})[]|null,error:result.error}}),
     ])
-    if (payablesResult.error) show('Não foi possível carregar as contas a pagar.', 'error')
+    if(payablesResult.error){setLoadError('Não foi possível carregar a agenda completa. Os totais não estão disponíveis.');return}
     setItems((payablesResult.data ?? []) as unknown as Payable[])
     setSuppliers((suppliersResult.data ?? []) as Supplier[])
     setOrders((ordersResult.data ?? []) as unknown as Order[])
     if (allocationsResult.error) show('Não foi possível carregar o rateio. Atualize a página antes de editar contas.', 'error')
     setRateioReady(!allocationsResult.error)
     setSavedAllocations((allocationsResult.data ?? []) as unknown as (PayableAllocation & {group_id:string})[])
+    } catch {setLoadError('Não foi possível carregar a agenda. Tente atualizar novamente.')} finally {setLoading(false)}
   }, [organizationId, show])
 
   useEffect(() => { void load() }, [load])
 
-  const matching = useMemo(() => items.filter(item => {
-    const term = search.trim().toLowerCase()
-    const dueMatchesPeriod = matchesPeriod(item.due_date, period)
-    const linkedText=savedAllocations.filter(row=>row.group_id===item.group_id).map(row=>{const order=orders.find(order=>order.id===row.order_id);return `${order?.display_number??''} ${order?.client?.name??''}`}).join(' ')
-    return dueMatchesPeriod && inDateRange(item.due_date, dateRange) && (!term || matchesSearch(`${linkedText} ${item.description} ${item.supplier?.name ?? ''} ${item.purchase?.supplier?.name ?? ''} ${item.order?.display_number ?? ''} ${item.budget_item?.description ?? ''}`,term))
-  }).sort((a, b) => {
-    const values = { installment: [a.installment, b.installment], order: [a.purchase?.display_number ?? a.order?.display_number ?? a.supplier?.name ?? '', b.purchase?.display_number ?? b.order?.display_number ?? b.supplier?.name ?? ''], due: [a.due_date ?? '', b.due_date ?? ''], paid: [a.paid_at ?? '', b.paid_at ?? ''], amount: [Number(a.amount), Number(b.amount)], status: [statusLabel[a.status] ?? a.status, statusLabel[b.status] ?? b.status] }[sort.key]
-    return compareValues(values[0], values[1]) * (sort.direction === 'asc' ? 1 : -1)
-  }), [items, period, search, dateRange, sort, savedAllocations, orders])
-
   const installmentsTotal = rounded(installments.reduce((sum, item) => sum + item.amount, 0))
-  const filteredSummary = financialSummary(matching,dateKey(new Date()))
-  const visible = matching.filter(item=>matchesFinancialCard(item,cardFilter,dateKey(new Date())))
   const totalsMatch = installments.length > 0 && installmentsTotal === rounded(form.total)
   const lockedInstallments = installments.filter(installment => installment.locked)
   const lockedTotal = rounded(lockedInstallments.reduce((sum, installment) => sum + installment.amount, 0))
@@ -213,25 +189,8 @@ export function PayablesPanel({ organizationId, period }: { organizationId: stri
 
   return <>
     {supplierEditorOpen && <QuickSupplierEditor organizationId={organizationId} onClose={()=>setSupplierEditorOpen(false)} onSaved={supplier=>{setSuppliers(current=>[...current.filter(item=>item.id!==supplier.id),supplier].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')));setForm(current=>({...current,supplierId:supplier.id}));setSupplierEditorOpen(false)}} />}
-    <section className="panel">
-      <div className="toolbar">
-        <label className="search"><Search /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar fornecedor ou lançamento" /></label>
-        <DateRangeFilter label="Vencimento" value={dateRange} onChange={setDateRange} />
-        <button className="button primary" onClick={beginCreate}><Plus /> Nova conta a pagar</button>
-      </div>
-      <FinancialFilterTotals summary={filteredSummary} kind="payable" active={cardFilter} onSelect={filter=>setCardFilter(current=>current===filter?'all':filter)}/>
-      <div className="table-wrap"><table><thead><tr><SortableHeader label="Parcelas" column="installment" sort={sort} onChange={setSort} /><SortableHeader label="Pedido / fornecedor" column="order" sort={sort} onChange={setSort} /><SortableHeader label="Vencimento" column="due" sort={sort} onChange={setSort} /><SortableHeader label="Pagamento" column="paid" sort={sort} onChange={setSort} /><SortableHeader label="Valor / saldo" column="amount" sort={sort} onChange={setSort} /><SortableHeader label="Status" column="status" sort={sort} onChange={setSort} /></tr></thead><tbody>
-        {visible.map(item => <tr className="clickable-row" key={item.id} onClick={() => setSelected(item)}>
-          <td><strong>Parcela {item.installment}/{item.installment_count}</strong><small className="table-subline">{item.installment_count > 1 ? `${item.installment_count} parcelas vinculadas` : 'Lançamento único'}</small></td>
-          <td style={{whiteSpace:'normal',minWidth:240,maxWidth:520}}>{allocationRows(item.group_id).length?allocationRows(item.group_id).map(renderAllocation):<><strong style={{display:'block'}}>{item.order?.display_number ?? item.purchase?.display_number ?? 'Sem pedido vinculado'}</strong>{item.order?.client?.name&&<span className="table-subline">{item.order.client.name}</span>}{item.budget_item&&<span className="table-subline">{itemLabel(item.budget_item)}</span>}</>}<small className="table-subline">Fornecedor: {item.supplier?.name ?? item.purchase?.supplier?.name ?? 'Não informado'}</small></td>
-          <td>{formatDate(item.due_date)}</td>
-          <td>{item.paid_at ? formatDate(item.paid_at) : item.status === 'settled' ? 'Data não informada' : Number(item.paid_amount)>0 ? 'Parcial — sem quitação' : '—'}</td>
-          <td className="payable-value"><strong>{money.format(Number(item.amount))}</strong><small><span>Pago: {money.format(Number(item.paid_amount))}</span><span>Saldo: {money.format(Math.max(0, Number(item.amount) - Number(item.paid_amount)))}</span></small></td>
-          <td><select className="status-select" aria-label={`Status parcela ${item.installment} de ${item.description}`} value={item.status} onClick={event=>event.stopPropagation()} onChange={event=>{if(event.target.value==='pay')beginPaymentAction(item,'pay');if(event.target.value==='reverse')beginPaymentAction(item,'reverse')}}><option value={item.status}>{statusLabel[item.status]??item.status}</option>{['open','overdue','partial'].includes(item.status)&&<option value="pay">Registrar pagamento…</option>}{Number(item.paid_amount)>0&&['partial','settled'].includes(item.status)&&<option value="reverse">Estornar / reabrir…</option>}</select></td>
-        </tr>)}
-        {!visible.length && <tr><td colSpan={6} className="empty">Nenhuma conta a pagar encontrada.</td></tr>}
-      </tbody></table></div>
-    </section>
+    <PayablesAgenda items={items} period={period} loading={loading} error={loadError} onReload={()=>void load()} onCreate={beginCreate} onDetails={item=>{setPaymentAction(null);setConfirmingDelete(false);setSelected(item)}} onPay={item=>beginPaymentAction(item,'pay')} onReverse={item=>beginPaymentAction(item,'reverse')} linkedText={item=>{const links=allocationRows(item.group_id).map(row=>{const order=orders.find(order=>order.id===row.order_id);return [order?.display_number,order?.client?.name].filter(Boolean).join(' · ')});return links.length?links.join(' / '):[item.order?.display_number,item.order?.client?.name,item.budget_item&&itemLabel(item.budget_item)].filter(Boolean).join(' · ')}}/>
+
 
     {open && <div className="dialog-backdrop"><form className="dialog manual-payable-dialog" onSubmit={save}>
       <header><div><span className="eyebrow">Contas a pagar</span><h2>{editingGroupId ? 'Editar conta a pagar' : 'Nova conta a pagar'}</h2><p>{editingGroupId ? 'Todas as parcelas vinculadas estão abaixo. Ajuste o que for necessário antes de salvar.' : 'Defina o fornecedor e ajuste o vencimento real de cada parcela antes de salvar.'}</p></div><button type="button" className="icon-button" onClick={() => { setOpen(false); setEditingGroupId(null) }}><X /></button></header>
@@ -263,7 +222,7 @@ export function PayablesPanel({ organizationId, period }: { organizationId: stri
       <footer><button type="button" className="button secondary" onClick={() => { setOpen(false); setEditingGroupId(null) }}>Cancelar</button><button className="button primary" disabled={saving || form.total <= 0 || !totalsMatch}>{saving ? 'Salvando...' : editingGroupId ? 'Salvar alterações' : 'Salvar conta e parcelas'}</button></footer>
     </form></div>}
 
-    {selected && <div className="dialog-backdrop"><div className="dialog"><header><div><span className="eyebrow">Parcela {selected.installment}/{selected.installment_count}</span><h2>{selected.description}</h2><p>{selected.supplier?.name ?? selected.purchase?.supplier?.name ?? 'Fornecedor não informado'} · Vencimento: {formatDate(selected.due_date)} · {money.format(Number(selected.amount))}</p></div><button className="icon-button" onClick={() => { setConfirmingDelete(false); setSelected(null) }}><X /></button></header><div className="form-grid"><div className="span-2">{allocationRows(selected.group_id).map(renderAllocation)}</div></div><PayableAttachments organizationId={organizationId} groupId={selected.group_id}/>{confirmingDelete && <div className="inline-confirm"><div><strong>Excluir esta parcela definitivamente?</strong><span>Ela será removida do grupo; as demais serão renumeradas.</span></div><button className="button danger" onClick={() => void removeInstallment()}>Confirmar exclusão</button></div>}<footer><button className="button primary" disabled={selected.status === 'cancelled'||!rateioReady} onClick={beginEdit}>Editar conta e parcelas</button>{canDelete && !allocationRows(selected.group_id).length && !confirmingDelete && <button className="button danger" onClick={() => setConfirmingDelete(true)}><Trash2 /> Excluir parcela</button>}<button className="button secondary" onClick={() => { setConfirmingDelete(false); setSelected(null) }}>Fechar</button></footer></div></div>}
+    {selected && !paymentAction && <div className="dialog-backdrop"><div className="dialog"><header><div><span className="eyebrow">Parcela {selected.installment}/{selected.installment_count}</span><h2>{selected.description}</h2><p>{selected.supplier?.name ?? selected.purchase?.supplier?.name ?? 'Fornecedor não informado'} · Vencimento: {formatDate(selected.due_date)} · {money.format(Number(selected.amount))}</p></div><button className="icon-button" onClick={() => { setConfirmingDelete(false); setSelected(null) }}><X /></button></header><div className="form-grid"><div className="span-2">{allocationRows(selected.group_id).map(renderAllocation)}</div></div><PayableAttachments organizationId={organizationId} groupId={selected.group_id}/>{confirmingDelete && <div className="inline-confirm"><div><strong>Excluir esta parcela definitivamente?</strong><span>Ela será removida do grupo; as demais serão renumeradas.</span></div><button className="button danger" onClick={() => void removeInstallment()}>Confirmar exclusão</button></div>}<footer><button className="button primary" disabled={selected.status === 'cancelled'||!rateioReady} onClick={beginEdit}>Editar conta e parcelas</button>{canDelete && !allocationRows(selected.group_id).length && !confirmingDelete && <button className="button danger" onClick={() => setConfirmingDelete(true)}><Trash2 /> Excluir parcela</button>}<button className="button secondary" onClick={() => { setConfirmingDelete(false); setSelected(null) }}>Fechar</button></footer></div></div>}
     {selected&&paymentAction&&<div className="dialog-backdrop"><form className="dialog" role="dialog" aria-modal="true" aria-label={paymentAction==='pay'?'Registrar pagamento':'Estornar pagamento'} onSubmit={savePaymentAction}>
       <header><div><span className="eyebrow">Parcela {selected.installment}/{selected.installment_count}</span><h2>{paymentAction==='pay'?'Registrar pagamento':'Estornar pagamento'}</h2><p>{selected.description} · {selected.supplier?.name??selected.purchase?.supplier?.name}</p></div><button type="button" className="icon-button" aria-label="Fechar pagamento" disabled={saving} onClick={()=>setPaymentAction(null)}><X/></button></header>
       <div className="form-grid">{paymentAction==='pay'?<><p className="span-2">Saldo: {money.format(rounded(Number(selected.amount)-Number(selected.paid_amount)))}. Um valor menor registra pagamento parcial; o saldo integral marca como Pago.</p><label className="field">Data do pagamento<input required type="date" value={paymentDate} onChange={event=>setPaymentDate(event.target.value)}/></label><label className="field">Valor pago<DecimalInput ariaLabel="Valor pago" value={paymentAmount} decimalScale={2} onValueChange={setPaymentAmount}/></label></>:<label className="field span-2">Motivo do estorno<textarea required minLength={5} value={paymentReason} onChange={event=>setPaymentReason(event.target.value)}/><small>Remove a baixa registrada nesta parcela e reabre o saldo, mantendo o histórico.</small></label>}</div>
